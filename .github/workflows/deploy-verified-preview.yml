@@ -1,0 +1,147 @@
+name: Deploy verified Unlog yearly preview
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: yearly-preview-pages
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Download exact previously verified artifact (no rebuild)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          url=https://api.github.com/repos/yoonique92/unlog-web/actions/artifacts/16655905728/zip
+          if ! curl --fail --silent --show-error --location --retry 2 -H 'Accept: application/vnd.github+json' -H "Authorization: Bearer $GH_TOKEN" "$url" -o verified.zip; then
+            curl --fail --silent --show-error --location --retry 2 -H 'Accept: application/vnd.github+json' "$url" -o verified.zip
+          fi
+          echo 'a86f752110c4b326583ecc7a2ad6d8a73c0f02523c777ac45c74c9c630ff670a  verified.zip' | sha256sum -c -
+          python3 - <<'PY'
+          import pathlib, zipfile, stat
+          with zipfile.ZipFile('verified.zip') as z:
+              for i in z.infolist():
+                  p = pathlib.PurePosixPath(i.filename)
+                  assert not p.is_absolute() and '..' not in p.parts and not stat.S_ISLNK(i.external_attr >> 16), i.filename
+              z.extractall('verified')
+          PY
+          test -f verified/unlog-yearly-preview/index.html
+          test -f verified/unlog-yearly-preview/saju/index.html
+          test -f verified/unlog-yearly-preview/saju/yearly/index.html
+          test -d verified/unlog-yearly-preview/_next
+          grep -q '/unlog-yearly-preview/_next/' verified/unlog-yearly-preview/saju/yearly/index.html
+          echo 'EXACT VERIFIED ARTIFACT READY; no source build'
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: verified/unlog-yearly-preview
+  deploy:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy only to this test repository
+        id: deployment
+        uses: actions/deploy-pages@v4
+  verify:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Install isolated mobile browser tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --no-save --package-lock=false playwright@1.56.1
+          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Check live HTTPS and mobile navigation
+        run: |
+          set -euo pipefail
+          base=https://yoonique92.github.io/unlog-yearly-preview
+          for i in {1..15}; do
+            if curl -fsSL "$base/saju/yearly/" -o yearly.html && grep -q '/unlog-yearly-preview/_next/' yearly.html; then break; fi
+            sleep 3
+          done
+          grep -q '/unlog-yearly-preview/_next/' yearly.html
+          mkdir -p evidence
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {createRequire} from 'node:module';
+          import {join} from 'node:path';
+          import {writeFileSync} from 'node:fs';
+          const require=createRequire(join(process.env.RUNNER_TEMP,'browser','package.json'));
+          const {chromium,devices}=require('playwright');
+          const browser=await chromium.launch();
+          const base='https://yoonique92.github.io/unlog-yearly-preview';
+          const report=[];
+          try {
+            for (const config of [
+              {name:'mobile',options:{...devices['iPhone 13'],locale:'ko-KR',timezoneId:'Asia/Seoul'}},
+              {name:'desktop',options:{viewport:{width:1440,height:900},locale:'ko-KR',timezoneId:'Asia/Seoul'}}
+            ]) {
+              const context=await browser.newContext(config.options);
+              const errors=[],api=[],external=[];
+              await context.route('**/*',r=>{
+                const url=r.request().url();
+                if (/\/api\/(auth|stones|saju)(\/|$)/.test(url)){api.push(url);return r.abort();}
+                if(url.startsWith(base+'/')||/^(data:|blob:)/.test(url))return r.continue();
+                external.push(url);return r.abort();
+              });
+              const page=await context.newPage();
+              page.setDefaultTimeout(20000);
+              page.on('pageerror',e=>errors.push(e.message));
+              page.on('response',r=>{if(r.status()>=400&&/\/(image|font|_next)\//.test(r.url()))errors.push(r.status()+' '+r.url());});
+              await page.clock.setFixedTime(new Date('2026-12-13T03:00:00Z'));
+              const response=await page.goto(base+'/saju/',{waitUntil:'networkidle'});
+              assert.ok(response?.ok());
+              await page.getByRole('button',{name:'신년운세',exact:true}).click();
+              await page.waitForURL(/\/saju\/yearly\/?$/);
+              await page.getByRole('heading',{name:'테스트 프로필',exact:true}).waitFor();
+              await page.getByText('TEST · 신년운세 화면 검수 전용',{exact:true}).waitFor();
+              assert.equal(await page.getByRole('radio').count(),14);
+              const bg=page.locator('.yearly-selection-background');
+              assert.ok(await bg.evaluate(async el=>{const img=new Image();img.src=getComputedStyle(el).backgroundImage.slice(5,-2);await img.decode();return img.naturalWidth>0;}));
+              await page.screenshot({path:'evidence/'+config.name+'-entry.png'});
+              await page.getByRole('button',{name:'2027년 선택',exact:true}).click();
+              await page.getByRole('radio',{name:'연애 중이에요',exact:true}).click();
+              await page.getByRole('radio',{name:'직장 생활 중이에요',exact:true}).click();
+              await page.getByRole('button',{name:'운세 살짝 살펴보기'}).click();
+              await page.getByText('✦ 2027년 미리보기',{exact:true}).waitFor();
+              await page.getByText('✦ 나의 만세력',{exact:true}).waitFor();
+              await page.getByText('연애 중이에요',{exact:true}).waitFor();
+              await page.getByText('직장 생활 중이에요',{exact:true}).waitFor();
+              assert.equal(await page.getByRole('button',{name:'운석 1개로 전체 운세 보기'}).isDisabled(),true);
+              await page.screenshot({path:'evidence/'+config.name+'-preview.png'});
+              await page.getByRole('link',{name:'기존 해금 화면 (테스트)'}).click();
+              await page.getByRole('button',{name:'운석 1개 사용해서 보기'}).click();
+              await page.getByText('올해의 핵심 흐름',{exact:true}).waitFor();
+              await page.screenshot({path:'evidence/'+config.name+'-detail.png'});
+              assert.deepEqual(api,[]);
+              assert.deepEqual(external,[]);
+              assert.deepEqual(errors,[]);
+              report.push({device:config.name,https:true,cardNavigation:true,situations:14,preview:true,mockUnlock:true,apiRequests:api,externalRequests:external,pageErrors:errors});
+              console.log('LIVE HTTPS PASS',JSON.stringify(report.at(-1)));
+              await context.close();
+            }
+          } finally {writeFileSync('evidence/report.json',JSON.stringify(report,null,2));await browser.close();}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: yearly-preview-live-evidence
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14
