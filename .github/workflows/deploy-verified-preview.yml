@@ -1,4 +1,4 @@
-name: Deploy verified Unlog yearly preview
+name: Deploy yearly result review stage
 on:
   push:
     branches: [main]
@@ -11,7 +11,7 @@ concurrency:
 jobs:
   prepare:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,25 +22,40 @@ jobs:
           ref: 322f4d57338d465d1d220727f450317bde1d4b7b
           path: upstream
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: yoonique92/unlog-web
+          ref: 6a3d2b1ae5ee465c18c28e8746f56230030f83cc
+          path: review-source
+          persist-credentials: false
+          sparse-checkout: |
+            lib/yearly/buildYearlyResultReview.ts
+            lib/yearly/buildYearlyResultReview.test.ts
+            components/saju/YearlyResultReview.tsx
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: upstream/package-lock.json
-      - name: Apply source-only inline test overlay
-        run: node scripts/inline-unlock-overlay.mjs upstream
-      - name: Build only modified test site
+      - name: Combine pinned original sources and test-only review UI
+        run: |
+          cp review-source/lib/yearly/buildYearlyResultReview{,.test}.ts upstream/lib/yearly/
+          cp review-source/components/saju/YearlyResultReview.tsx upstream/components/saju/
+          node scripts/inline-unlock-overlay.mjs upstream
+          node scripts/yearly-result-review-overlay.mjs upstream
+      - name: Run new adapter checks and build only review site
         working-directory: upstream
         run: |
           npm ci
+          NEXT_PUBLIC_UNLOG_STRENGTH_D_PRODUCTION_V1=true npm run test:run -- lib/yearly/buildYearlyResultReview.test.ts
           node scripts/build-pages.mjs --yearly-preview
           test -f out-yearly-preview/saju/yearly/index.html
-          git diff --name-only
-      - name: Install browser tools
+      - name: Install isolated browser tools
         run: |
           npm install --prefix "$RUNNER_TEMP/browser" --no-save --package-lock=false playwright@1.56.1
           "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Targeted predeploy browser checks
+      - name: Verify new review flow before deployment
         run: |
           mkdir -p "$RUNNER_TEMP/preview"
           ln -s "$PWD/upstream/out-yearly-preview" "$RUNNER_TEMP/preview/unlog-yearly-preview"
@@ -51,14 +66,14 @@ jobs:
             if curl -fsS http://127.0.0.1:4173/unlog-yearly-preview/saju/yearly/ -o /dev/null; then break; fi
             sleep 1
           done
-          PREVIEW_BASE=http://127.0.0.1:4173/unlog-yearly-preview EVIDENCE_DIR=evidence-local node scripts/verify-inline-unlock.mjs
+          PREVIEW_BASE=http://127.0.0.1:4173/unlog-yearly-preview EVIDENCE_DIR=evidence-local node scripts/verify-yearly-result-review.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: upstream/out-yearly-preview
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: inline-unlock-predeploy
+          name: yearly-result-review-predeploy
           path: evidence-local/
           if-no-files-found: warn
   deploy:
@@ -71,7 +86,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy only to this test repository
+      - name: Deploy review stage only to test repository
         id: deployment
         uses: actions/deploy-pages@v4
   verify:
@@ -86,12 +101,12 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/browser" --no-save --package-lock=false playwright@1.56.1
           "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Verify inline unlock on public HTTPS
+      - name: Verify live review stage
         run: |
-          PREVIEW_BASE=https://yoonique92.github.io/unlog-yearly-preview EVIDENCE_DIR=evidence-live node scripts/verify-inline-unlock.mjs
+          PREVIEW_BASE=https://yoonique92.github.io/unlog-yearly-preview EVIDENCE_DIR=evidence-live node scripts/verify-yearly-result-review.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: inline-unlock-live-evidence
+          name: yearly-result-review-live
           path: evidence-live/
           if-no-files-found: warn

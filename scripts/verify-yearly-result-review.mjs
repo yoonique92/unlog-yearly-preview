@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import {createRequire} from "node:module";
+import {join} from "node:path";
+import {mkdirSync,writeFileSync} from "node:fs";
+const require=createRequire(join(process.env.RUNNER_TEMP,"browser","package.json"));
+const {chromium,devices}=require("playwright");
+const base=process.env.PREVIEW_BASE, output=process.env.EVIDENCE_DIR||"evidence";
+assert.ok(base);mkdirSync(output,{recursive:true});
+const browser=await chromium.launch(), reports=[];
+try{
+ for(const config of [{name:"mobile",options:{...devices["iPhone 13"],locale:"ko-KR",timezoneId:"Asia/Seoul"}},{name:"desktop",options:{viewport:{width:1440,height:900},locale:"ko-KR",timezoneId:"Asia/Seoul"}}]){
+  const ctx=await browser.newContext(config.options),api=[],external=[],errors=[];
+  await ctx.route("**/*",r=>{const url=r.request().url();if(/\/api\/(auth|stones|saju)(\/|$)/.test(url)){api.push(url);return r.abort();}if(url.startsWith(base+"/")||/^(data:|blob:)/.test(url))return r.continue();external.push(url);return r.abort();});
+  const page=await ctx.newPage();page.setDefaultTimeout(25000);
+  page.on("pageerror",e=>errors.push(e.message));
+  page.on("response",r=>{if(r.status()>=400&&/\/(image|font|_next)\//.test(r.url()))errors.push(r.status()+" "+r.url());});
+  await page.clock.setFixedTime(new Date("2026-12-13T03:00:00Z"));
+  assert.ok((await page.goto(base+"/saju/",{waitUntil:"networkidle"}))?.ok());
+  await page.getByRole("button",{name:"신년운세",exact:true}).click();
+  await page.getByRole("heading",{name:"테스트 프로필",exact:true}).waitFor();
+  assert.equal(await page.getByRole("radio").count(),14);
+  await page.getByRole("button",{name:"2027년 선택",exact:true}).click();
+  await page.getByRole("radio",{name:"연애 중이에요",exact:true}).click();
+  await page.getByRole("radio",{name:"직장 생활 중이에요",exact:true}).click();
+  await page.getByRole("button",{name:"운세 살짝 살펴보기"}).click();
+  const free=page.getByTestId("yearly-review-free");await free.waitFor();
+  assert.ok((await free.locator("h2").innerText()).length>0);
+  assert.equal(await page.getByTestId("yearly-review-paid").count(),0);
+  assert.equal(await page.locator('[aria-controls^="yearly-review-month-"]').count(),0);
+  await free.scrollIntoViewIfNeeded();await page.screenshot({path:output+"/"+config.name+"-free.png"});
+  const url=page.url();
+  await page.getByRole("button",{name:"운석 1개로 전체 운세 보기",exact:true}).click();
+  const paid=page.getByTestId("yearly-review-paid");await paid.waitFor();
+  assert.equal(page.url(),url);
+  assert.equal((await paid.locator("article[data-testid^=yearly-review-section-] h3").allTextContents()).join("|"),"연애운|금전운|직업운|건강운|대인운|학업운");
+  assert.equal(await paid.locator("article[data-testid^=yearly-review-section-] h4").count(),4);
+  assert.equal(await paid.getByText("독립적인 해석 규칙이 아직 구현되지 않았어요.",{exact:false}).count(),2);
+  const love=await page.getByTestId("yearly-review-section-love").innerText(),career=await page.getByTestId("yearly-review-section-career").innerText();
+  await paid.getByRole("heading",{name:"2027년 운세",exact:true}).scrollIntoViewIfNeeded();await page.screenshot({path:output+"/"+config.name+"-paid.png"});
+  const months=paid.locator('[aria-controls^="yearly-review-month-"]');
+  assert.equal(await months.count(),12);assert.equal(await paid.locator('[aria-expanded="true"]').count(),0);
+  for(let i=0;i<12;i++){
+    await months.nth(i).click();
+    assert.equal(await months.nth(i).getAttribute("aria-expanded"),"true");
+    assert.ok(await paid.locator("#yearly-review-month-"+(i+1)).isVisible());
+    if(i===0)await page.screenshot({path:output+"/"+config.name+"-month.png"});
+    await months.nth(i).click();
+    assert.equal(await paid.locator("#yearly-review-month-"+(i+1)).count(),0);
+  }
+  await page.goto(base+"/saju/yearly/?year=2027&love=married&career=student",{waitUntil:"networkidle"});
+  await page.getByTestId("yearly-review-free").waitFor();
+  await page.getByRole("button",{name:"운석 1개로 전체 운세 보기",exact:true}).click();
+  await page.getByTestId("yearly-review-paid").waitFor();
+  assert.notEqual(await page.getByTestId("yearly-review-section-love").innerText(),love);
+  assert.notEqual(await page.getByTestId("yearly-review-section-career").innerText(),career);
+  await page.getByRole("button",{name:"출생 시간 미상으로 확인"}).click();
+  await page.getByRole("button",{name:"출생 시간 확인으로 변경"}).waitFor();
+  await page.getByTestId("yearly-review-free").waitFor();
+  assert.equal(await page.getByTestId("yearly-review-paid").count(),0);
+  await page.getByRole("button",{name:"운석 1개로 전체 운세 보기",exact:true}).click();
+  await page.getByTestId("yearly-review-paid").waitFor();
+  assert.equal(await page.locator('[aria-controls^="yearly-review-month-"]').count(),12);
+  await page.goto(base+"/saju/yearly/?year=2028&love=married&career=student",{waitUntil:"networkidle"});
+  await page.getByText("✦ 2028년 미리보기",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"운석 1개로 전체 운세 보기",exact:true}).click();
+  await page.getByRole("heading",{name:"2028년 월별 운세",exact:true}).waitFor();
+  assert.deepEqual(api,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
+  reports.push({device:config.name,freeIndependent:true,paidHiddenBeforeMock:true,inlineUnlock:true,implementedSections:4,unimplementedSlots:2,monthlyToggle12:true,contextDifference:true,unknownHour:true,dynamicYear:true,api,external,errors});
+  console.log("YEARLY REVIEW PASS",JSON.stringify(reports.at(-1)));await ctx.close();
+ }
+}finally{writeFileSync(output+"/report.json",JSON.stringify(reports,null,2));await browser.close();}
