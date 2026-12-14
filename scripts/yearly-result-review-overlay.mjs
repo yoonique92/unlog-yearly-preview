@@ -43,6 +43,6 @@ edit("scripts/yearly-preview/request.ts.txt",s=>{
 edit("scripts/yearly-preview/page.tsx.txt",s=>{
  s=once(s,'import { Suspense } from "react";','import { Suspense, useEffect, useState } from "react";');
  s=once(s,'  const params = useSearchParams();','  const params = useSearchParams();\n  const [unknown, setUnknown] = useState(false);\n  useEffect(() => { setUnknown(sessionStorage.getItem("unlog-yearly-review-unknown") === "1"); }, []);');
- return once(s,'      <div className="mt-1 flex flex-wrap gap-3">','      <p className="mt-1 font-semibold">개선형 해석 검수 1단계 · 기존 엔진 재사용 · 4개 분야 + 12개월 · 전체 종합 개인화 미완료</p>\n      <button type="button" className="mt-1 underline" onClick={() => { sessionStorage.setItem("unlog-yearly-review-unknown", unknown ? "0" : "1"); window.location.reload(); }}>{unknown ? "출생 시간 확인으로 변경" : "출생 시간 미상으로 확인"}</button>\n      <div className="mt-1 flex flex-wrap gap-3">');
+ return once(s,'      <div className="mt-1 flex flex-wrap gap-3">','      <p className="mt-1 font-semibold">개선형 해석 검수 · 기존 엔진 재사용 · 6개 분야 + 12개월 · 전체 종합 개인화 추가 검증 대상</p>\n      <button type="button" className="mt-1 underline" onClick={() => { sessionStorage.setItem("unlog-yearly-review-unknown", unknown ? "0" : "1"); window.location.reload(); }}>{unknown ? "출생 시간 확인으로 변경" : "출생 시간 미상으로 확인"}</button>\n      <div className="mt-1 flex flex-wrap gap-3">');
 });
 console.log("REVIEW STAGE: genuine V1 copies; no fabricated missing content; mock only");
