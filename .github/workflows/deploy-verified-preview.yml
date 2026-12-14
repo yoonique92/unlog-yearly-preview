@@ -1,4 +1,4 @@
-name: Deploy independent social and study readings
+name: Deploy UNLOG reading policy V1 review
 on:
   push:
     branches: [main]
@@ -26,9 +26,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: yoonique92/unlog-web
-          ref: f016b713b6faf4084f83e6739fa9d6dcdf050a73
+          ref: 49c3bf9bf2a190d913e23fd95120aa7da4256f7a
           path: review-source
-          fetch-depth: 4
+          fetch-depth: 12
           persist-credentials: false
           sparse-checkout: |
             lib/yearly/buildYearlyResultReview.ts
@@ -48,6 +48,12 @@ jobs:
             lib/yearly/interpretationCopy/
             lib/yearly/buildMonthlyFortuneCopy.ts
             lib/yearly/yearlyResultTypography.test.ts
+            lib/fortuneCopy/
+            AGENTS.md
+            docs/unlog-reading-policy-v1.md
+            lib/yearly/buildYearlyMoneyCopy.ts
+            lib/yearly/buildYearlyConditionCopy.ts
+            lib/yearly/yearlyReadingPolicy.test.ts
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
@@ -67,12 +73,21 @@ jobs:
       - name: Verify source scope and build only changed test site
         working-directory: upstream
         run: |
-          test "$(git -C ../review-source diff --name-only 86103b596d5efaa3b757a1fd6b13411175ffa6dd HEAD | sort | tr '\n' ' ')" = "components/saju/YearlyResultReview.tsx lib/yearly/buildYearlyResultReview.test.ts lib/yearly/buildYearlyResultReview.ts lib/yearly/buildYearlySocialStudyCopies.ts lib/yearly/yearlyReviewHeadlines.test.ts lib/yearly/yearlySocialStudy.test.ts lib/yearly/yearlySocialStudyEvidence.ts lib/yearly/yearlySocialStudyNarratives.ts "
+          test "$(git -C ../review-source diff --name-only f016b713b6faf4084f83e6739fa9d6dcdf050a73 HEAD | sort | tr '\n' ' ')" = "AGENTS.md docs/unlog-reading-policy-v1.md lib/fortuneCopy/readingPolicy.test.ts lib/fortuneCopy/readingPolicy.ts lib/fortuneCopy/voicePolicy.test.ts lib/fortuneCopy/voicePolicy.ts lib/fortuneCopy/voiceValidation.ts lib/yearly/buildMonthlyFortuneCopy.ts lib/yearly/buildYearlyConditionCopy.ts lib/yearly/buildYearlyMoneyCopy.ts lib/yearly/interpretationCopy/career.ts lib/yearly/interpretationCopy/condition.ts lib/yearly/interpretationCopy/love.ts lib/yearly/interpretationCopy/money.ts lib/yearly/yearlyPreviewNarratives.ts lib/yearly/yearlyReadingPolicy.test.ts lib/yearly/yearlyReviewHeadlines.ts lib/yearly/yearlySocialStudyNarratives.ts "
           npm ci
           cp ../review-source/components/saju/SajuManse.tsx components/saju/
           cp ../review-source/lib/yearly/interpretationCopy/{overall,money,condition,love,career}.ts lib/yearly/interpretationCopy/
           cp ../review-source/lib/yearly/buildMonthlyFortuneCopy.ts lib/yearly/
-          npx vitest run lib/yearly/buildYearlyFreePreviewCopy.test.ts lib/yearly/buildYearlyResultReview.test.ts lib/yearly/yearlyReviewHeadlines.test.ts lib/yearly/yearlySocialStudy.test.ts
+          cp ../review-source/lib/yearly/yearlyReadingPolicy.test.ts lib/yearly/
+          mkdir -p "$GITHUB_WORKSPACE/evidence-local"
+          for f in lib/yearly/buildMonthlyFortuneCopy.ts lib/yearly/buildYearlyConditionCopy.ts lib/yearly/buildYearlyMoneyCopy.ts lib/yearly/interpretationCopy/career.ts lib/yearly/interpretationCopy/condition.ts lib/yearly/interpretationCopy/love.ts lib/yearly/interpretationCopy/money.ts lib/yearly/yearlyPreviewNarratives.ts lib/yearly/yearlyReviewHeadlines.ts lib/yearly/yearlySocialStudyNarratives.ts; do git -C ../review-source show f016b713b6faf4084f83e6739fa9d6dcdf050a73:"$f" > "$f"; done
+          UNLOG_POLICY_MODE=baseline UNLOG_POLICY_REPORT="$GITHUB_WORKSPACE/evidence-local/reading-policy-before.json" npx vitest run lib/yearly/yearlyReadingPolicy.test.ts --testTimeout=120000
+          for f in lib/yearly/buildMonthlyFortuneCopy.ts lib/yearly/buildYearlyConditionCopy.ts lib/yearly/buildYearlyMoneyCopy.ts lib/yearly/interpretationCopy/career.ts lib/yearly/interpretationCopy/condition.ts lib/yearly/interpretationCopy/love.ts lib/yearly/interpretationCopy/money.ts lib/yearly/yearlyPreviewNarratives.ts lib/yearly/yearlyReviewHeadlines.ts lib/yearly/yearlySocialStudyNarratives.ts; do cp "../review-source/$f" "$f"; done
+          cp ../review-source/lib/fortuneCopy/{voicePolicy,voiceValidation,voicePolicy.test,readingPolicy,readingPolicy.test}.ts lib/fortuneCopy/
+          cp ../review-source/AGENTS.md AGENTS.md
+          mkdir -p docs
+          cp ../review-source/docs/unlog-reading-policy-v1.md docs/
+          UNLOG_POLICY_MODE=candidate UNLOG_POLICY_REPORT="$GITHUB_WORKSPACE/evidence-local/reading-policy-before.json" npx vitest run lib/yearly/yearlyReadingPolicy.test.ts lib/yearly/buildYearlyFreePreviewCopy.test.ts lib/yearly/buildYearlyResultReview.test.ts lib/yearly/yearlyReviewHeadlines.test.ts lib/yearly/yearlySocialStudy.test.ts lib/fortuneCopy/voicePolicy.test.ts lib/fortuneCopy/readingPolicy.test.ts lib/fortuneCopy/voiceMigration.test.ts --testTimeout=120000
           node scripts/build-pages.mjs --yearly-preview
           test -f out-yearly-preview/saju/yearly/index.html
       - name: Install isolated browser tools
@@ -81,7 +96,7 @@ jobs:
           "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Capture live current font baseline
         run: |
-          PREVIEW_BASE=https://yoonique92.github.io/unlog-yearly-preview TYPO_MODE=baseline TYPO_BASELINE="$RUNNER_TEMP/typography-render.json" EVIDENCE_DIR=evidence-before node scripts/verify-yearly-social-study.mjs
+          PREVIEW_BASE=https://yoonique92.github.io/unlog-yearly-preview TYPO_MODE=baseline TYPO_BASELINE="$RUNNER_TEMP/typography-render.json" EVIDENCE_DIR=evidence-before node scripts/verify-yearly-reading-policy.mjs
       - name: Verify new review flow before deployment
         run: |
           mkdir -p "$RUNNER_TEMP/preview"
@@ -93,7 +108,7 @@ jobs:
             if curl -fsS http://127.0.0.1:4173/unlog-yearly-preview/saju/yearly/ -o /dev/null; then break; fi
             sleep 1
           done
-          PREVIEW_BASE=http://127.0.0.1:4173/unlog-yearly-preview TYPO_MODE=candidate TYPO_BASELINE="$RUNNER_TEMP/typography-render.json" EVIDENCE_DIR=evidence-local node scripts/verify-yearly-social-study.mjs
+          PREVIEW_BASE=http://127.0.0.1:4173/unlog-yearly-preview TYPO_MODE=candidate TYPO_BASELINE="$RUNNER_TEMP/typography-render.json" EVIDENCE_DIR=evidence-local node scripts/verify-yearly-reading-policy.mjs
           cp "$RUNNER_TEMP/typography-render.json" evidence-local/baseline.json
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -101,7 +116,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: yearly-social-study-predeploy
+          name: yearly-reading-policy-predeploy
           path: |
             evidence-local/
             evidence-before/
@@ -133,14 +148,14 @@ jobs:
           "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
       - uses: actions/download-artifact@v4
         with:
-          name: yearly-social-study-predeploy
+          name: yearly-reading-policy-predeploy
           path: predeploy
       - name: Verify live typography
         run: |
-          PREVIEW_BASE=https://yoonique92.github.io/unlog-yearly-preview TYPO_MODE=live TYPO_BASELINE=predeploy/evidence-local/baseline.json EVIDENCE_DIR=evidence-live node scripts/verify-yearly-social-study.mjs
+          PREVIEW_BASE=https://yoonique92.github.io/unlog-yearly-preview TYPO_MODE=live TYPO_BASELINE=predeploy/evidence-local/report.json EVIDENCE_DIR=evidence-live node scripts/verify-yearly-reading-policy.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: yearly-social-study-live
+          name: yearly-reading-policy-live
           path: evidence-live/
           if-no-files-found: warn
