@@ -1,4 +1,4 @@
-name: Deploy yearly context fonts
+name: Deploy yearly context labels 14px
 on:
   push:
     branches: [main]
@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: yoonique92/unlog-web
-          ref: e7c1d026ea168438281e9df52931ae06ea3836ac
+          ref: a85afd1803e4d494da3f56d52a89db3726f980a4
           path: review-source
           fetch-depth: 2
           persist-credentials: false
@@ -66,7 +66,7 @@ jobs:
           "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Capture live current font baseline
         run: |
-          PREVIEW_BASE=https://yoonique92.github.io/unlog-yearly-preview TYPO_MODE=baseline TYPO_BASELINE="$RUNNER_TEMP/typography-render.json" EVIDENCE_DIR=evidence-before node scripts/verify-yearly-context-font.mjs
+          PREVIEW_BASE=https://yoonique92.github.io/unlog-yearly-preview TYPO_MODE=baseline TYPO_BASELINE="$RUNNER_TEMP/typography-render.json" EVIDENCE_DIR=evidence-before node scripts/verify-yearly-context-font-14.mjs
       - name: Verify new review flow before deployment
         run: |
           mkdir -p "$RUNNER_TEMP/preview"
@@ -78,7 +78,7 @@ jobs:
             if curl -fsS http://127.0.0.1:4173/unlog-yearly-preview/saju/yearly/ -o /dev/null; then break; fi
             sleep 1
           done
-          PREVIEW_BASE=http://127.0.0.1:4173/unlog-yearly-preview TYPO_MODE=candidate TYPO_BASELINE="$RUNNER_TEMP/typography-render.json" EVIDENCE_DIR=evidence-local node scripts/verify-yearly-context-font.mjs
+          PREVIEW_BASE=http://127.0.0.1:4173/unlog-yearly-preview TYPO_MODE=candidate TYPO_BASELINE="$RUNNER_TEMP/typography-render.json" EVIDENCE_DIR=evidence-local node scripts/verify-yearly-context-font-14.mjs
           cp "$RUNNER_TEMP/typography-render.json" evidence-local/baseline.json
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -86,7 +86,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: yearly-context-font-predeploy
+          name: yearly-context-font-14-predeploy
           path: |
             evidence-local/
             evidence-before/
@@ -118,14 +118,14 @@ jobs:
           "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
       - uses: actions/download-artifact@v4
         with:
-          name: yearly-context-font-predeploy
+          name: yearly-context-font-14-predeploy
           path: predeploy
       - name: Verify live typography
         run: |
-          PREVIEW_BASE=https://yoonique92.github.io/unlog-yearly-preview TYPO_MODE=live TYPO_BASELINE=predeploy/evidence-local/baseline.json EVIDENCE_DIR=evidence-live node scripts/verify-yearly-context-font.mjs
+          PREVIEW_BASE=https://yoonique92.github.io/unlog-yearly-preview TYPO_MODE=live TYPO_BASELINE=predeploy/evidence-local/baseline.json EVIDENCE_DIR=evidence-live node scripts/verify-yearly-context-font-14.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: yearly-context-font-live
+          name: yearly-context-font-14-live
           path: evidence-live/
           if-no-files-found: warn
