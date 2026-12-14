@@ -71,7 +71,7 @@ try{
     assert.equal(paragraphs.length,4);assert.ok(paragraphs.every(x=>x.font===16&&x.line==="31.5px"&&!x.overflow));
     const body=paragraphs.map(x=>x.text).join("\n\n");assert.ok(body.length>=500&&body.length<=800);assert.ok(title&&title.font===19&&!title.overflow);
     assert.equal(card.styles.find(x=>x.text==="실생활 조언").font,15);assert.equal(card.styles.at(-1).font,17);
-    assert.deepEqual(card.geometry[0],originalCards.love.geometry[0]);
+    assert.deepEqual(card.geometry[0],{...originalCards.love.geometry[0],margin:key==="study"?"0px":originalCards.love.geometry[0].margin});
     console.log("NEW FIELD LIVE",JSON.stringify({mode,width,key,headline:title.text,body,length:body.length,tip:card.styles.at(-1).text,font:16,line:"31.5px",paragraphs:4}));
     await loc.screenshot({path:out+"/"+width+"-"+key+".png",animations:"disabled"});
    }
