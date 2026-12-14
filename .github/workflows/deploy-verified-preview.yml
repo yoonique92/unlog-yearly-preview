@@ -1,4 +1,4 @@
-name: Deploy grounded free yearly narrative
+name: Deploy yearly field title refinements
 on:
   push:
     branches: [main]
@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: yoonique92/unlog-web
-          ref: 00a5bbe1cb0ed4c143fb65e65dfc9029ed001265
+          ref: 86103b596d5efaa3b757a1fd6b13411175ffa6dd
           path: review-source
           fetch-depth: 4
           persist-credentials: false
@@ -37,6 +37,8 @@ jobs:
             lib/yearly/buildYearlyFreePreviewCopy.test.ts
             lib/yearly/buildYearlyPreviewEvidence.ts
             lib/yearly/yearlyPreviewNarratives.ts
+            lib/yearly/yearlyReviewHeadlines.ts
+            lib/yearly/yearlyReviewHeadlines.test.ts
             components/saju/YearlyResultReview.tsx
             components/saju/SajuManse.tsx
             lib/yearly/interpretationCopy/
@@ -53,18 +55,19 @@ jobs:
           cp review-source/lib/yearly/buildYearlyResultReview{,.test}.ts upstream/lib/yearly/
           cp review-source/lib/yearly/buildYearlyFreePreviewCopy{,.test}.ts upstream/lib/yearly/
           cp review-source/lib/yearly/{buildYearlyPreviewEvidence,yearlyPreviewNarratives}.ts upstream/lib/yearly/
+          cp review-source/lib/yearly/yearlyReviewHeadlines{,.test}.ts upstream/lib/yearly/
           cp review-source/components/saju/YearlyResultReview.tsx upstream/components/saju/
           node scripts/inline-unlock-overlay.mjs upstream
           node scripts/yearly-result-review-overlay.mjs upstream
       - name: Verify source scope and build only changed test site
         working-directory: upstream
         run: |
-          test "$(git -C ../review-source diff --name-only 280fc27a1ffffb147996403b340ad1e2ef49dfeb HEAD | sort | tr '\n' ' ')" = "lib/yearly/buildYearlyFreePreviewCopy.test.ts lib/yearly/buildYearlyFreePreviewCopy.ts lib/yearly/buildYearlyPreviewEvidence.ts lib/yearly/buildYearlyResultReview.ts lib/yearly/yearlyPreviewNarratives.ts "
+          test "$(git -C ../review-source diff --name-only 00a5bbe1cb0ed4c143fb65e65dfc9029ed001265 HEAD | sort | tr '\n' ' ')" = "components/saju/YearlyResultReview.tsx lib/yearly/buildYearlyResultReview.test.ts lib/yearly/buildYearlyResultReview.ts lib/yearly/yearlyReviewHeadlines.test.ts lib/yearly/yearlyReviewHeadlines.ts "
           npm ci
           cp ../review-source/components/saju/SajuManse.tsx components/saju/
           cp ../review-source/lib/yearly/interpretationCopy/{overall,money,condition,love,career}.ts lib/yearly/interpretationCopy/
           cp ../review-source/lib/yearly/buildMonthlyFortuneCopy.ts lib/yearly/
-          npx vitest run lib/yearly/buildYearlyFreePreviewCopy.test.ts lib/yearly/buildYearlyResultReview.test.ts
+          npx vitest run lib/yearly/buildYearlyFreePreviewCopy.test.ts lib/yearly/buildYearlyResultReview.test.ts lib/yearly/yearlyReviewHeadlines.test.ts
           node scripts/build-pages.mjs --yearly-preview
           test -f out-yearly-preview/saju/yearly/index.html
       - name: Install isolated browser tools
@@ -73,7 +76,7 @@ jobs:
           "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Capture live current font baseline
         run: |
-          PREVIEW_BASE=https://yoonique92.github.io/unlog-yearly-preview TYPO_MODE=baseline TYPO_BASELINE="$RUNNER_TEMP/typography-render.json" EVIDENCE_DIR=evidence-before node scripts/verify-yearly-free-narrative.mjs
+          PREVIEW_BASE=https://yoonique92.github.io/unlog-yearly-preview TYPO_MODE=baseline TYPO_BASELINE="$RUNNER_TEMP/typography-render.json" EVIDENCE_DIR=evidence-before node scripts/verify-yearly-field-titles.mjs
       - name: Verify new review flow before deployment
         run: |
           mkdir -p "$RUNNER_TEMP/preview"
@@ -85,7 +88,7 @@ jobs:
             if curl -fsS http://127.0.0.1:4173/unlog-yearly-preview/saju/yearly/ -o /dev/null; then break; fi
             sleep 1
           done
-          PREVIEW_BASE=http://127.0.0.1:4173/unlog-yearly-preview TYPO_MODE=candidate TYPO_BASELINE="$RUNNER_TEMP/typography-render.json" EVIDENCE_DIR=evidence-local node scripts/verify-yearly-free-narrative.mjs
+          PREVIEW_BASE=http://127.0.0.1:4173/unlog-yearly-preview TYPO_MODE=candidate TYPO_BASELINE="$RUNNER_TEMP/typography-render.json" EVIDENCE_DIR=evidence-local node scripts/verify-yearly-field-titles.mjs
           cp "$RUNNER_TEMP/typography-render.json" evidence-local/baseline.json
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -93,7 +96,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: yearly-free-narrative-predeploy
+          name: yearly-field-titles-predeploy
           path: |
             evidence-local/
             evidence-before/
@@ -125,14 +128,14 @@ jobs:
           "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
       - uses: actions/download-artifact@v4
         with:
-          name: yearly-free-narrative-predeploy
+          name: yearly-field-titles-predeploy
           path: predeploy
       - name: Verify live typography
         run: |
-          PREVIEW_BASE=https://yoonique92.github.io/unlog-yearly-preview TYPO_MODE=live TYPO_BASELINE=predeploy/evidence-local/baseline.json EVIDENCE_DIR=evidence-live node scripts/verify-yearly-free-narrative.mjs
+          PREVIEW_BASE=https://yoonique92.github.io/unlog-yearly-preview TYPO_MODE=live TYPO_BASELINE=predeploy/evidence-local/baseline.json EVIDENCE_DIR=evidence-live node scripts/verify-yearly-field-titles.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: yearly-free-narrative-live
+          name: yearly-field-titles-live
           path: evidence-live/
           if-no-files-found: warn

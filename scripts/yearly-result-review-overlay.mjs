@@ -27,7 +27,7 @@ edit("components/saju/YearlyFortuneUnlock.tsx",s=>{
  s=once(s,'  previewInline = false,\n','  previewInline = false,\n  reviewInput,\n');
  s=once(s,'  previewInline?: boolean;\n','  previewInline?: boolean;\n  reviewInput?: YearlyResultReviewInput;\n');
  s=once(s,'  if (unlocked && interpretation) {\n    return (','  if (unlocked && interpretation) {\n    if (previewInline && reviewInput) {\n      try {\n        return <div data-unlock-id={unlockId ?? undefined}><YearlyReviewPaidCards data={buildYearlyResultReviewPaid(reviewInput)} /></div>;\n      } catch {\n        return <p role="alert" className="mt-6 rounded-[22px] bg-white p-5 text-[13px]">검수용 상세 해석을 생성하지 못했어요. 다른 연도를 선택해 주세요.</p>;\n      }\n    }\n    return (');
- return once(s,'"전체 흐름",\n  "연애운",\n  "금전운",\n  "건강운",\n  "커리어운",\n  "학업운",','"연애운",\n  "금전운",\n  "직업운",\n  "건강운",\n  "대인운",\n  "학업운",\n  "월별 운세",');
+ return once(s,'"전체 흐름",\n  "연애운",\n  "금전운",\n  "건강운",\n  "커리어운",\n  "학업운",','"애정운",\n  "금전운",\n  "직업운",\n  "건강운",\n  "대인운",\n  "학업운",\n  "월별 운세",');
 });
 edit("scripts/yearly-preview/request.ts.txt",s=>{
  s=once(s,'import { getSaju } from "./saju";','import { getSaju } from "./saju";\nimport { buildYearlyResultReviewFree } from "./yearly/buildYearlyResultReview";');
