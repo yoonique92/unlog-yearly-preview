@@ -56,7 +56,7 @@ try{
   assert.equal(f.styles[0].font,16);assert.equal(f.styles[1].font,baseline?21:20);assert.equal(f.styles[1].line,"30.45px");assert.ok(f.styles.filter(x=>x.body).length===2&&f.styles.filter(x=>x.body).every(x=>x.font===expected.body&&x.line==="31.5px"&&!x.overflow));
   await free.scrollIntoViewIfNeeded();await free.screenshot({path:out+"/"+width+"-free.png",animations:"disabled"});
   assert.equal(await page.getByTestId("yearly-review-paid").count(),0);
-  const locked=await snapshot(page.getByRole("button",{name:"운석 1개로 전체 운세 보기",exact:true}).locator("ancestor::section").first());const lockedLabels=locked.styles.filter(x=>["연애운","애정운","금전운","직업운","건강운","대인운","학업운","월별 운세"].includes(x.text)).map(x=>x.text);assert.deepEqual(lockedLabels,[baseline?"연애운":"애정운","금전운","직업운","건강운","대인운","학업운","월별 운세"]);
+  const locked=await snapshot(page.getByRole("button",{name:"운석 1개로 전체 운세 보기",exact:true}).locator("xpath=ancestor::section[1]").first());const lockedLabels=locked.styles.filter(x=>["연애운","애정운","금전운","직업운","건강운","대인운","학업운","월별 운세"].includes(x.text)).map(x=>x.text);assert.deepEqual(lockedLabels,[baseline?"연애운":"애정운","금전운","직업운","건강운","대인운","학업운","월별 운세"]);
   const url=page.url();await page.getByRole("button",{name:"운석 1개로 전체 운세 보기",exact:true}).click();
   const paid=page.getByTestId("yearly-review-paid");await paid.waitFor();assert.equal(page.url(),url);
   const month=paid.locator('[aria-controls^="yearly-review-month-"]');assert.equal(await month.count(),12);assert.equal(await paid.locator('[aria-expanded="true"]').count(),0);
